@@ -1,71 +1,62 @@
 # Shikaku
 
-A browser-playable [Shikaku](https://en.wikipedia.org/wiki/Shikaku) puzzle game written in Rust and compiled to WebAssembly with [Leptos](https://leptos.dev).
+A browser game of the Japanese logic puzzle [Shikaku](https://en.wikipedia.org/wiki/Shikaku). It is written in Rust with [Leptos](https://leptos.dev) and runs as WebAssembly.
+Live: [shikaku.fynn-koch.de](https://shikaku.fynn-koch.de)
 
-## About the game
+## Requirements
 
-Shikaku is a Japanese logic puzzle played on a rectangular grid. Some cells contain numbers. The goal is to divide the grid into rectangles such that:
+| Tool  | Version |
+| ----- | ------- |
+| Rust  | 1.95+   |
+| Trunk | 0.22    |
 
-1. Each rectangle contains exactly one numbered cell.
-2. The area of the rectangle equals that number.
-3. Rectangles do not overlap and cover the entire grid.
-
-## Tech stack
-
-- **Rust** for game logic, puzzle generator and solver
-- **Leptos 0.8** (CSR mode) for the reactive UI
-- **WebAssembly** as the browser target
-- **Trunk** as the build tool and dev server
-
-The application ships as a static bundle (HTML, JS glue, `.wasm`) and can be hosted on any static web server.
-
-## Prerequisites
-
-- Rust stable (1.95 or newer)
-- The WebAssembly target:
-  ```bash
-  rustup target add wasm32-unknown-unknown
-  ```
-- Trunk:
-  ```bash
-  cargo install --locked trunk
-  ```
-
-## Running locally
-
-From the project root:
+Install the WebAssembly target and Trunk once:
 
 ```bash
-trunk serve
+rustup target add wasm32-unknown-unknown
+cargo install --locked trunk
 ```
 
-Then open `http://localhost:8080` in your browser. Trunk watches the source files and rebuilds on every change.
+## Structure
 
-## Playing
-
-Drag across the board with the mouse or a finger to draw a rectangle, tap or click a placed
-rectangle to remove it. Pointer events handle mouse, touch and pen the same way, so the game works
-on phones and tablets.
-
-## Puzzle generator
-
-The generator tiles the board with random rectangles and keeps the tiling only if the solver finds
-exactly one solution. For each rectangle it first picks an area within the limits of the board size
-(for example 3 to 15 on 10 x 10), slightly favouring smaller areas, and then a shape with that area.
-This gives a mix of small, medium and a few large numbers instead of a handful of huge rectangles.
-
-## Tests
-
-```bash
-cargo test
+```
+src/
+├── main.rs        App component, board sizes, generator settings per size
+├── ui.rs          Board component: drawing and removing rectangles
+├── game.rs        Puzzle, clue and rectangle types, placement rules
+├── generator.rs   Random puzzles with a unique solution
+├── solver.rs      Backtracking solver that counts solutions
+└── i18n.rs        German and English texts
+fonts/             Self-hosted Fraunces and JetBrains Mono with their licenses
+index.html         Page shell and all CSS
+nginx.conf         Static file server in the container
 ```
 
-The Docker build runs the tests before the release build, so a failing test stops the deployment.
+## Run locally
 
-## Building for production
+| Command                 | Effect                                                                |
+| ----------------------- | --------------------------------------------------------------------- |
+| `trunk serve`           | Starts the dev server with rebuild on change at http://localhost:8080 |
+| `cargo test`            | Runs the tests                                                        |
+| `trunk build --release` | Builds the static site to `dist/`                                     |
 
-```bash
-trunk build --release
-```
+## Deployment
 
-The output is written to `dist/` and can be deployed to any static host.
+The site runs as an nginx container behind the [reverse-proxy](https://github.com/xK0ch/reverse-proxy). The Traefik labels in `docker-compose-shikaku.yml` route `shikaku.fynn-koch.de` to it.
+
+1. Create the Docker network `proxy-net` once on the server: `docker network create proxy-net`.
+2. Run the Jenkins pipeline. It builds the image and starts the container with `docker compose -f docker-compose-shikaku.yml up --build -d`.
+
+The Docker build runs `cargo test` before the release build. A failing test stops the deployment.
+
+## Decisions
+
+**Only puzzles with exactly one solution.** The generator tiles the board with random rectangles and keeps the tiling only if the solver finds exactly one solution. If the solver exceeds its node budget, the puzzle counts as ambiguous and the generator tries again.
+
+**Area mix instead of a few huge rectangles.** For each rectangle the generator first picks an area within the limits of the board size and favours small areas. Then it picks a shape with that area. On boards above 400 cells, each clue moves to the corner that leaves the fewest possible rectangles.
+
+**Seeded tests.** The generator tests use a fixed seed. A random failure would otherwise stop a deployment.
+
+**Self-hosted fonts.** Loading fonts from Google sends the IP address of every visitor to Google. If you replace a font file, give it a new name, because nginx caches font files for one year.
+
+**Pointer events.** Mouse, touch and pen use the same pointer events, so the game works on phones and tablets.

@@ -28,8 +28,25 @@ impl Rect {
         Self { row_start, col_start, row_end, col_end }
     }
 
+    pub fn height(&self) -> usize {
+        self.row_end - self.row_start + 1
+    }
+
+    pub fn width(&self) -> usize {
+        self.col_end - self.col_start + 1
+    }
+
     pub fn area(&self) -> usize {
-        (self.row_end - self.row_start + 1) * (self.col_end - self.col_start + 1)
+        self.height() * self.width()
+    }
+
+    pub fn center(&self) -> Coord {
+        ((self.row_start + self.row_end) / 2, (self.col_start + self.col_end) / 2)
+    }
+
+    pub fn cells(&self) -> impl Iterator<Item = Coord> + use<> {
+        let cols = self.col_start..=self.col_end;
+        (self.row_start..=self.row_end).flat_map(move |r| cols.clone().map(move |c| (r, c)))
     }
 
     pub fn contains(&self, (r, c): Coord) -> bool {
@@ -44,7 +61,7 @@ impl Rect {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlacementError {
     OutOfBounds,
     NoClue,
@@ -53,6 +70,19 @@ pub enum PlacementError {
 }
 
 impl Puzzle {
+    pub fn fallback() -> Self {
+        Puzzle {
+            rows: 4,
+            cols: 4,
+            clues: vec![
+                Clue { at: (0, 0), value: 2 },
+                Clue { at: (0, 1), value: 2 },
+                Clue { at: (0, 3), value: 4 },
+                Clue { at: (3, 0), value: 8 },
+            ],
+        }
+    }
+
     pub fn fits(&self, rect: &Rect) -> bool {
         rect.row_end < self.rows && rect.col_end < self.cols
     }
@@ -81,19 +111,6 @@ impl Puzzle {
 mod tests {
     use super::*;
 
-    fn sample_puzzle() -> Puzzle {
-        Puzzle {
-            rows: 4,
-            cols: 4,
-            clues: vec![
-                Clue { at: (0, 0), value: 2 },
-                Clue { at: (0, 1), value: 2 },
-                Clue { at: (0, 3), value: 4 },
-                Clue { at: (3, 0), value: 8 },
-            ],
-        }
-    }
-
     #[test]
     fn rect_normalizes_swapped_corners() {
         let r = Rect::new(3, 2, 1, 0);
@@ -111,6 +128,14 @@ mod tests {
     #[test]
     fn rect_area_3x2() {
         assert_eq!(Rect::new(0, 0, 2, 1).area(), 6);
+    }
+
+    #[test]
+    fn rect_center_and_cells() {
+        let r = Rect::new(1, 2, 3, 3);
+        assert_eq!((r.height(), r.width()), (3, 2));
+        assert_eq!(r.center(), (2, 2));
+        assert_eq!(r.cells().collect::<Vec<_>>(), [(1, 2), (1, 3), (2, 2), (2, 3), (3, 2), (3, 3)]);
     }
 
     #[test]
@@ -133,14 +158,14 @@ mod tests {
 
     #[test]
     fn placement_valid_when_area_matches_single_clue() {
-        let p = sample_puzzle();
+        let p = Puzzle::fallback();
         let r = Rect::new(0, 0, 1, 0);
         assert_eq!(p.validate_placement(&r), Ok(Clue { at: (0, 0), value: 2 }));
     }
 
     #[test]
     fn placement_fails_when_area_mismatches() {
-        let p = sample_puzzle();
+        let p = Puzzle::fallback();
         let r = Rect::new(0, 0, 0, 0);
         assert_eq!(
             p.validate_placement(&r),
@@ -150,21 +175,21 @@ mod tests {
 
     #[test]
     fn placement_fails_with_no_clue() {
-        let p = sample_puzzle();
+        let p = Puzzle::fallback();
         let r = Rect::new(2, 2, 2, 2);
         assert_eq!(p.validate_placement(&r), Err(PlacementError::NoClue));
     }
 
     #[test]
     fn placement_fails_with_multiple_clues() {
-        let p = sample_puzzle();
+        let p = Puzzle::fallback();
         let r = Rect::new(0, 0, 0, 1);
         assert_eq!(p.validate_placement(&r), Err(PlacementError::MultipleClues));
     }
 
     #[test]
     fn placement_fails_when_out_of_bounds() {
-        let p = sample_puzzle();
+        let p = Puzzle::fallback();
         let r = Rect::new(0, 0, 4, 0);
         assert_eq!(p.validate_placement(&r), Err(PlacementError::OutOfBounds));
     }

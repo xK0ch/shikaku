@@ -1,4 +1,4 @@
-use crate::game::{Clue, Puzzle, Rect};
+use crate::game::{Clue, Coord, Puzzle, Rect};
 
 /// Default node budget for [`solve`]. Picked so that even the worst case on a
 /// 40x40 board stays in the low hundreds of milliseconds. If a search exceeds
@@ -37,108 +37,78 @@ pub fn solve_with_budget(puzzle: &Puzzle, max_nodes: usize) -> SolveResult {
 
     clue_options.sort_by_key(|(_, opts)| opts.len());
 
-    let mut placed: Vec<Rect> = Vec::with_capacity(clue_options.len());
-    let mut covered = vec![false; total_cells];
-    let mut first_solution: Option<Vec<Rect>> = None;
-    let mut solutions_found: usize = 0;
-    let mut nodes: usize = 0;
-    let mut budget_exhausted = false;
+    let mut search = Search {
+        clue_options: &clue_options,
+        cols: puzzle.cols,
+        placed: Vec::with_capacity(clue_options.len()),
+        covered: vec![false; total_cells],
+        solutions: Vec::new(),
+        nodes_left: max_nodes,
+        budget_exhausted: false,
+    };
+    search.backtrack(0);
 
-    backtrack(
-        0,
-        &clue_options,
-        puzzle.cols,
-        &mut placed,
-        &mut covered,
-        &mut first_solution,
-        &mut solutions_found,
-        &mut nodes,
-        max_nodes,
-        &mut budget_exhausted,
-    );
-
-    if budget_exhausted && solutions_found < 2 {
+    if search.budget_exhausted && search.solutions.len() < 2 {
         return SolveResult::Multiple;
     }
-
-    match (solutions_found, first_solution) {
-        (0, _) => SolveResult::None,
-        (1, Some(s)) => SolveResult::Unique(s),
+    match search.solutions.len() {
+        0 => SolveResult::None,
+        1 => SolveResult::Unique(search.solutions.swap_remove(0)),
         _ => SolveResult::Multiple,
     }
 }
 
-fn backtrack(
-    idx: usize,
-    clue_options: &[(Clue, Vec<Rect>)],
+struct Search<'a> {
+    clue_options: &'a [(Clue, Vec<Rect>)],
     cols: usize,
-    placed: &mut Vec<Rect>,
-    covered: &mut [bool],
-    first_solution: &mut Option<Vec<Rect>>,
-    solutions_found: &mut usize,
-    nodes: &mut usize,
-    max_nodes: usize,
-    budget_exhausted: &mut bool,
-) -> bool {
-    if *budget_exhausted || *solutions_found >= 2 {
-        return true;
-    }
-    *nodes += 1;
-    if *nodes > max_nodes {
-        *budget_exhausted = true;
-        return true;
-    }
-    if idx == clue_options.len() {
-        if first_solution.is_none() {
-            *first_solution = Some(placed.clone());
-        }
-        *solutions_found += 1;
-        return *solutions_found >= 2;
-    }
-
-    let (_, options) = &clue_options[idx];
-    for rect in options {
-        if rect_overlaps_covered(rect, cols, covered) {
-            continue;
-        }
-        mark(rect, cols, covered, true);
-        placed.push(*rect);
-        let stop = backtrack(
-            idx + 1,
-            clue_options,
-            cols,
-            placed,
-            covered,
-            first_solution,
-            solutions_found,
-            nodes,
-            max_nodes,
-            budget_exhausted,
-        );
-        placed.pop();
-        mark(rect, cols, covered, false);
-        if stop {
-            return true;
-        }
-    }
-    false
+    placed: Vec<Rect>,
+    covered: Vec<bool>,
+    solutions: Vec<Vec<Rect>>,
+    nodes_left: usize,
+    budget_exhausted: bool,
 }
 
-fn rect_overlaps_covered(rect: &Rect, cols: usize, covered: &[bool]) -> bool {
-    for r in rect.row_start..=rect.row_end {
-        for c in rect.col_start..=rect.col_end {
-            if covered[r * cols + c] {
-                return true;
+impl Search<'_> {
+    fn done(&self) -> bool {
+        self.budget_exhausted || self.solutions.len() >= 2
+    }
+
+    fn backtrack(&mut self, idx: usize) {
+        if self.done() {
+            return;
+        }
+        if self.nodes_left == 0 {
+            self.budget_exhausted = true;
+            return;
+        }
+        self.nodes_left -= 1;
+        if idx == self.clue_options.len() {
+            self.solutions.push(self.placed.clone());
+            return;
+        }
+        for rect in &self.clue_options[idx].1 {
+            if rect.cells().any(|cell| self.covered[self.index(cell)]) {
+                continue;
+            }
+            self.mark(rect, true);
+            self.placed.push(*rect);
+            self.backtrack(idx + 1);
+            self.placed.pop();
+            self.mark(rect, false);
+            if self.done() {
+                return;
             }
         }
     }
-    false
-}
 
-fn mark(rect: &Rect, cols: usize, covered: &mut [bool], value: bool) {
-    for r in rect.row_start..=rect.row_end {
-        for c in rect.col_start..=rect.col_end {
-            covered[r * cols + c] = value;
+    fn index(&self, (r, c): Coord) -> usize {
+        r * self.cols + c
+    }
+
+    fn mark(&mut self, rect: &Rect, value: bool) {
+        for cell in rect.cells() {
+            let index = self.index(cell);
+            self.covered[index] = value;
         }
     }
 }
@@ -149,7 +119,7 @@ pub(crate) fn candidates_for_clue(puzzle: &Puzzle, clue: &Clue) -> Vec<Rect> {
     let (cr, cc) = clue.at;
 
     for h in 1..=value {
-        if value % h != 0 {
+        if !value.is_multiple_of(h) {
             continue;
         }
         let w = value / h;
@@ -181,43 +151,32 @@ pub(crate) fn candidates_for_clue(puzzle: &Puzzle, clue: &Clue) -> Vec<Rect> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::Clue;
-
-    fn sample_4x4() -> Puzzle {
-        Puzzle {
-            rows: 4,
-            cols: 4,
-            clues: vec![
-                Clue { at: (0, 0), value: 2 },
-                Clue { at: (0, 1), value: 2 },
-                Clue { at: (0, 3), value: 4 },
-                Clue { at: (3, 0), value: 8 },
-            ],
-        }
-    }
 
     #[test]
     fn unique_solution_for_known_4x4() {
-        let p = sample_4x4();
+        let p = Puzzle::fallback();
         let result = solve(&p);
         assert!(matches!(result, SolveResult::Unique(_)), "expected unique, got {result:?}");
     }
 
     #[test]
     fn solution_covers_every_cell_exactly_once() {
-        let p = sample_4x4();
+        let p = Puzzle::fallback();
         let SolveResult::Unique(rects) = solve(&p) else {
             panic!("expected unique");
         };
         let mut covered = vec![0u32; p.rows * p.cols];
-        for rect in &rects {
-            for r in rect.row_start..=rect.row_end {
-                for c in rect.col_start..=rect.col_end {
-                    covered[r * p.cols + c] += 1;
-                }
-            }
+        for (r, c) in rects.iter().flat_map(Rect::cells) {
+            covered[r * p.cols + c] += 1;
         }
         assert!(covered.iter().all(|&n| n == 1));
+    }
+
+    #[test]
+    fn exhausted_budget_counts_as_multiple() {
+        let p = Puzzle::fallback();
+        assert_eq!(solve_with_budget(&p, 1), SolveResult::Multiple);
+        assert!(matches!(solve_with_budget(&p, 100), SolveResult::Unique(_)));
     }
 
     #[test]
@@ -245,7 +204,7 @@ mod tests {
 
     #[test]
     fn candidates_respect_grid_and_other_clues() {
-        let p = sample_4x4();
+        let p = Puzzle::fallback();
         let candidates = candidates_for_clue(&p, &Clue { at: (0, 0), value: 2 });
         assert!(candidates.iter().all(|r| r.area() == 2));
         assert!(candidates.iter().all(|r| r.contains((0, 0))));

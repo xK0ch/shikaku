@@ -5,16 +5,53 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shikaku</title>
     <link data-trunk rel="icon" href="favicon.svg"/>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=JetBrains+Mono:wght@400;500;700&display=swap">
+    <link data-trunk rel="copy-dir" href="fonts"/>
     <link data-trunk rel="rust"/>
     <style>
+        @font-face {
+            font-family: 'Fraunces';
+            font-style: normal;
+            font-weight: 100 900;
+            font-display: swap;
+            src: url('/fonts/fraunces-latin-opsz-normal.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Fraunces';
+            font-style: italic;
+            font-weight: 100 900;
+            font-display: swap;
+            src: url('/fonts/fraunces-latin-opsz-italic.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'JetBrains Mono';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');
+        }
+
         :root {
             --cell-size: 56px;
 
             --paper: #f1ebdc;
-            --paper-deep: #e6dec8;
             --ink: #1c1812;
             --ink-soft: #5e5240;
             --ink-faint: #9a8c75;
@@ -331,6 +368,15 @@
             .cell:hover {
                 background: #f4ecd1;
             }
+        }
+
+        .cell.pending {
+            background: color-mix(in srgb, var(--vermillion) 16%, transparent);
+        }
+
+        .cell.pending-center {
+            background: color-mix(in srgb, var(--vermillion) 32%, transparent);
+            color: var(--vermillion-deep);
         }
 
         /* Status */

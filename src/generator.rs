@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use rand::seq::{IndexedRandom, SliceRandom};
-use rand::{Rng, RngExt};
+use rand::Rng;
 
 use crate::game::{Clue, Coord, Puzzle, Rect};
 use crate::solver::{candidates_for_clue, solve, SolveResult};
@@ -30,14 +30,19 @@ impl AreaLimits {
     }
 }
 
-pub fn generate(rows: usize, cols: usize, limits: AreaLimits, attempts: usize) -> Option<Puzzle> {
-    let mut rng = rand::rng();
+pub fn generate<R: Rng>(
+    rows: usize,
+    cols: usize,
+    limits: AreaLimits,
+    attempts: usize,
+    rng: &mut R,
+) -> Option<Puzzle> {
     let mut current_limits = limits;
     for attempt in 1..=attempts {
-        let rects = random_tiling(rows, cols, current_limits, &mut rng);
-        let mut puzzle = Puzzle { rows, cols, clues: clues_from_tiling(&rects, &mut rng) };
+        let rects = random_tiling(rows, cols, current_limits, rng);
+        let mut puzzle = Puzzle { rows, cols, clues: clues_from_tiling(&rects, rng) };
         if rows * cols > CONSTRAINING_CLUES_ABOVE_CELLS {
-            move_clues_to_most_constraining_corners(&mut puzzle, &rects, &mut rng);
+            move_clues_to_most_constraining_corners(&mut puzzle, &rects, rng);
         }
         if matches!(solve(&puzzle), SolveResult::Unique(_)) {
             return Some(puzzle);
@@ -61,27 +66,18 @@ fn random_tiling<R: Rng>(rows: usize, cols: usize, limits: AreaLimits, rng: &mut
             .take_while(|&c| !covered[cr * cols + c])
             .count();
 
-        let mut max_h_per_w = vec![0usize; max_w + 1];
-        for w in 1..=max_w {
-            let mut h = 0;
-            'rows: while cr + h < rows {
-                for c in cc..cc + w {
-                    if covered[(cr + h) * cols + c] {
-                        break 'rows;
-                    }
-                }
-                h += 1;
-            }
-            max_h_per_w[w] = h;
-        }
+        let free_height = |w: usize| {
+            (cr..rows)
+                .take_while(|&r| (cc..cc + w).all(|c| !covered[r * cols + c]))
+                .count()
+        };
+        let max_h_per_w: Vec<usize> = (0..=max_w).map(free_height).collect();
 
         let (w, h) = pick_size(max_w, &max_h_per_w, limits, rng);
 
         let rect = Rect::new(cr, cc, cr + h - 1, cc + w - 1);
-        for r in rect.row_start..=rect.row_end {
-            for c in rect.col_start..=rect.col_end {
-                covered[r * cols + c] = true;
-            }
+        for (r, c) in rect.cells() {
+            covered[r * cols + c] = true;
         }
         rects.push(rect);
     }
@@ -114,19 +110,10 @@ fn pick_size<R: Rng>(
 }
 
 fn pick_area<R: Rng>(areas: &[usize], rng: &mut R) -> Option<usize> {
-    let weights: Vec<f64> = areas
-        .iter()
-        .map(|&area| (area as f64).powf(-SMALL_AREA_PREFERENCE))
-        .collect();
-    let total: f64 = weights.iter().sum();
-    let mut remaining = rng.random::<f64>() * total;
-    for (&area, &weight) in areas.iter().zip(&weights) {
-        if remaining < weight {
-            return Some(area);
-        }
-        remaining -= weight;
-    }
-    areas.last().copied()
+    areas
+        .choose_weighted(rng, |&area| (area as f64).powf(-SMALL_AREA_PREFERENCE))
+        .ok()
+        .copied()
 }
 
 fn corners(rect: &Rect) -> [Coord; 4] {
@@ -174,14 +161,19 @@ fn clues_from_tiling<R: Rng>(rects: &[Rect], rng: &mut R) -> Vec<Clue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::solver::{solve, SolveResult};
+    use rand::SeedableRng;
+    use rand::rngs::StdRng;
+
+    fn seeded_rng() -> StdRng {
+        StdRng::seed_from_u64(42)
+    }
 
     const SMALL_BOARD: AreaLimits = AreaLimits { min: 2, max: 8 };
     const MEDIUM_BOARD: AreaLimits = AreaLimits { min: 3, max: 15 };
 
     #[test]
     fn generated_puzzle_has_unique_solution() {
-        let p = generate(5, 5, SMALL_BOARD, 500).expect("generator should succeed for 5x5");
+        let p = generate(5, 5, SMALL_BOARD, 500, &mut seeded_rng()).expect("generator should succeed for 5x5");
         assert_eq!(p.rows, 5);
         assert_eq!(p.cols, 5);
         let clue_sum: usize = p.clues.iter().map(|c| c.value).sum();
@@ -191,7 +183,7 @@ mod tests {
 
     #[test]
     fn generated_clues_are_within_grid() {
-        let p = generate(6, 6, SMALL_BOARD, 500).expect("generator should succeed for 6x6");
+        let p = generate(6, 6, SMALL_BOARD, 500, &mut seeded_rng()).expect("generator should succeed for 6x6");
         for clue in &p.clues {
             assert!(clue.at.0 < p.rows);
             assert!(clue.at.1 < p.cols);
@@ -201,7 +193,7 @@ mod tests {
 
     #[test]
     fn clues_are_placed_in_rectangle_corners() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let rects = random_tiling(8, 8, SMALL_BOARD, &mut rng);
         let clues = clues_from_tiling(&rects, &mut rng);
         for (clue, rect) in clues.iter().zip(rects.iter()) {
@@ -214,22 +206,18 @@ mod tests {
 
     #[test]
     fn random_tiling_covers_grid_exactly() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let rects = random_tiling(5, 5, SMALL_BOARD, &mut rng);
-        let mut covered = vec![0u32; 25];
-        for r in &rects {
-            for row in r.row_start..=r.row_end {
-                for col in r.col_start..=r.col_end {
-                    covered[row * 5 + col] += 1;
-                }
-            }
+        let mut covered = [0u32; 25];
+        for (row, col) in rects.iter().flat_map(Rect::cells) {
+            covered[row * 5 + col] += 1;
         }
         assert!(covered.iter().all(|&n| n == 1));
     }
 
     #[test]
     fn random_tiling_never_exceeds_the_maximum_area() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         for _ in 0..200 {
             let rects = random_tiling(10, 10, MEDIUM_BOARD, &mut rng);
             assert!(rects.iter().all(|r| r.area() <= MEDIUM_BOARD.max));
@@ -238,7 +226,7 @@ mod tests {
 
     #[test]
     fn random_tiling_mixes_small_medium_and_large_areas() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let areas: Vec<usize> = (0..200)
             .flat_map(|_| random_tiling(10, 10, MEDIUM_BOARD, &mut rng))
             .map(|r| r.area())
@@ -255,7 +243,7 @@ mod tests {
 
     #[test]
     fn constraining_corners_keep_clues_in_corners_with_unchanged_values() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let limits = AreaLimits { min: 7, max: 20 };
         let rects = random_tiling(30, 30, limits, &mut rng);
         let mut puzzle = Puzzle { rows: 30, cols: 30, clues: clues_from_tiling(&rects, &mut rng) };
@@ -270,7 +258,7 @@ mod tests {
     #[test]
     fn large_board_generates_a_unique_puzzle_within_the_limits() {
         let limits = AreaLimits { min: 7, max: 20 };
-        let p = generate(30, 30, limits, 25).expect("generator should succeed for 30x30");
+        let p = generate(30, 30, limits, 25, &mut seeded_rng()).expect("generator should succeed for 30x30");
         assert!(p.clues.iter().all(|c| c.value <= limits.max));
         assert!(matches!(solve(&p), SolveResult::Unique(_)));
     }
@@ -286,13 +274,13 @@ mod tests {
             limits = next;
             maxima.push(limits.max);
         }
-        assert_eq!(maxima, vec![15, 22, 33, 49, 73, 100]);
+        assert_eq!(maxima, [15, 22, 33, 49, 73, 100]);
         assert_eq!(limits.relaxed(100), limits);
     }
 
     #[test]
     fn pick_area_only_returns_offered_areas() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         let areas = [3, 4, 6, 9];
         for _ in 0..1000 {
             let area = pick_area(&areas, &mut rng).unwrap();
@@ -303,7 +291,7 @@ mod tests {
 
     #[test]
     fn pick_size_uses_the_largest_shape_when_space_is_too_small() {
-        let mut rng = rand::rng();
+        let mut rng = seeded_rng();
         assert_eq!(pick_size(1, &[0, 1], MEDIUM_BOARD, &mut rng), (1, 1));
         assert_eq!(pick_size(2, &[0, 1, 1], MEDIUM_BOARD, &mut rng), (2, 1));
     }

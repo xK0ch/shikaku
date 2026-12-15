@@ -1,7 +1,16 @@
+use crate::game::PlacementError;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     De,
     En,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Message {
+    Overlap,
+    Placement(PlacementError),
+    CannotGenerate(usize),
 }
 
 impl Lang {
@@ -21,14 +30,11 @@ impl Lang {
                 reset: "Reset",
                 solved: "Gelöst",
                 rules_heading: "Regeln",
-                rule_1: "Jedes Rechteck enthält genau eine Zahl.",
-                rule_2: "Die Fläche des Rechtecks entspricht dieser Zahl.",
-                rule_3: "Rechtecke überlappen nicht und decken das ganze Brett ab.",
-                err_overlap: "Überlappt mit einem bereits platzierten Rechteck.",
-                err_out_of_bounds: "Rechteck verlässt das Spielfeld.",
-                err_no_clue: "Rechteck enthält keine Zahl.",
-                err_multiple_clues: "Rechteck enthält mehr als eine Zahl.",
-                err_wrong_size: "Falsche Größe.",
+                rules: [
+                    "Jedes Rechteck enthält genau eine Zahl.",
+                    "Die Fläche des Rechtecks entspricht dieser Zahl.",
+                    "Rechtecke überlappen nicht und decken das ganze Brett ab.",
+                ],
             },
             Lang::En => Texts {
                 tagline_prefix: "Japanese logic puzzle",
@@ -37,24 +43,32 @@ impl Lang {
                 reset: "Reset",
                 solved: "Solved",
                 rules_heading: "Rules",
-                rule_1: "Each rectangle contains exactly one number.",
-                rule_2: "The area of the rectangle equals that number.",
-                rule_3: "Rectangles do not overlap and cover the entire board.",
-                err_overlap: "Overlaps an existing rectangle.",
-                err_out_of_bounds: "Rectangle leaves the board.",
-                err_no_clue: "Rectangle contains no number.",
-                err_multiple_clues: "Rectangle contains more than one number.",
-                err_wrong_size: "Wrong size.",
+                rules: [
+                    "Each rectangle contains exactly one number.",
+                    "The area of the rectangle equals that number.",
+                    "Rectangles do not overlap and cover the entire board.",
+                ],
             },
         }
     }
 
-    pub fn cannot_generate(self, size: usize) -> String {
-        match self {
-            Lang::De => format!(
+    pub fn message(self, message: Message) -> String {
+        use PlacementError::*;
+        match (self, message) {
+            (Lang::De, Message::Overlap) => "Überlappt mit einem bereits platzierten Rechteck.".into(),
+            (Lang::En, Message::Overlap) => "Overlaps an existing rectangle.".into(),
+            (Lang::De, Message::Placement(OutOfBounds)) => "Rechteck verlässt das Spielfeld.".into(),
+            (Lang::En, Message::Placement(OutOfBounds)) => "Rectangle leaves the board.".into(),
+            (Lang::De, Message::Placement(NoClue)) => "Rechteck enthält keine Zahl.".into(),
+            (Lang::En, Message::Placement(NoClue)) => "Rectangle contains no number.".into(),
+            (Lang::De, Message::Placement(MultipleClues)) => "Rechteck enthält mehr als eine Zahl.".into(),
+            (Lang::En, Message::Placement(MultipleClues)) => "Rectangle contains more than one number.".into(),
+            (Lang::De, Message::Placement(AreaMismatch { .. })) => "Falsche Größe.".into(),
+            (Lang::En, Message::Placement(AreaMismatch { .. })) => "Wrong size.".into(),
+            (Lang::De, Message::CannotGenerate(size)) => format!(
                 "Konnte kein {size}\u{00d7}{size}-Puzzle generieren. Bitte erneut versuchen oder eine andere Größe wählen."
             ),
-            Lang::En => format!(
+            (Lang::En, Message::CannotGenerate(size)) => format!(
                 "Could not generate a {size}\u{00d7}{size} puzzle. Please try again or pick a different size."
             ),
         }
@@ -69,12 +83,5 @@ pub struct Texts {
     pub reset: &'static str,
     pub solved: &'static str,
     pub rules_heading: &'static str,
-    pub rule_1: &'static str,
-    pub rule_2: &'static str,
-    pub rule_3: &'static str,
-    pub err_overlap: &'static str,
-    pub err_out_of_bounds: &'static str,
-    pub err_no_clue: &'static str,
-    pub err_multiple_clues: &'static str,
-    pub err_wrong_size: &'static str,
+    pub rules: [&'static str; 3],
 }

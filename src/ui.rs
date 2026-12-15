@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 
-use crate::game::{Coord, PlacementError, Puzzle, Rect};
-use crate::i18n::Lang;
+use crate::game::{Coord, Puzzle, Rect};
+use crate::i18n::Message;
 
 const PALETTE: &[&str] = &[
     "#d4a574", "#b8c9a8", "#dcc9b8", "#a8b8c4",
@@ -15,10 +15,8 @@ pub fn Board(
     placed: RwSignal<Vec<Rect>>,
     drag_start: RwSignal<Option<Coord>>,
     drag_end: RwSignal<Option<Coord>>,
-    message: RwSignal<Option<String>>,
+    message: RwSignal<Option<Message>>,
 ) -> impl IntoView {
-    let lang = use_context::<RwSignal<Lang>>().expect("Lang context must be provided");
-
     let pending_rect = move || match (drag_start.get(), drag_end.get()) {
         (Some(s), Some(e)) => Some(Rect::new(s.0, s.1, e.0, e.1)),
         _ => None,
@@ -28,20 +26,15 @@ pub fn Board(
         let Some(rect) = pending_rect() else {
             return;
         };
-        let texts = lang.get_untracked().texts();
-        let overlaps_existing = placed.with(|ps| ps.iter().any(|p| p.overlaps(&rect)));
-        if overlaps_existing {
-            message.set(Some(texts.err_overlap.to_string()));
+        let error = if placed.with(|ps| ps.iter().any(|p| p.overlaps(&rect))) {
+            Some(Message::Overlap)
         } else {
-            let result = puzzle.with(|p| p.validate_placement(&rect));
-            match result {
-                Ok(_) => {
-                    placed.update(|ps| ps.push(rect));
-                    message.set(None);
-                }
-                Err(e) => message.set(Some(error_text(e, texts).to_string())),
-            }
+            puzzle.with(|p| p.validate_placement(&rect)).err().map(Message::Placement)
+        };
+        if error.is_none() {
+            placed.update(|ps| ps.push(rect));
         }
+        message.set(error);
         drag_start.set(None);
         drag_end.set(None);
     };
@@ -125,10 +118,10 @@ pub fn Board(
                     return;
                 };
                 ev.prevent_default();
-                if start_drag_or_remove(coord) {
-                    if let Some(board) = board_ref.get_untracked() {
-                        let _ = board.set_pointer_capture(ev.pointer_id());
-                    }
+                if start_drag_or_remove(coord)
+                    && let Some(board) = board_ref.get_untracked()
+                {
+                    let _ = board.set_pointer_capture(ev.pointer_id());
                 }
             }
             on:pointermove=move |ev: leptos::ev::PointerEvent| {
@@ -153,39 +146,28 @@ pub fn Board(
                             let value = clues.iter().find(|cl| cl.at == coord).map(|cl| cl.value);
 
                             let style = move || {
-                                if let Some(idx) = placed
+                                placed
                                     .with(|ps| ps.iter().position(|rect| rect.contains(coord)))
-                                {
-                                    return format!("background:{};", PALETTE[idx % PALETTE.len()]);
-                                }
-                                if let Some(p) = pending_rect() {
-                                    if p.contains(coord) {
-                                        let cr = (p.row_start + p.row_end) / 2;
-                                        let cc = (p.col_start + p.col_end) / 2;
-                                        if coord == (cr, cc) {
-                                            return "background:rgba(200,65,42,0.32);color:#9c2f1c;".to_string();
-                                        }
-                                        return "background:rgba(200,65,42,0.16);".to_string();
-                                    }
-                                }
-                                String::new()
+                                    .map(|idx| format!("background:{};", PALETTE[idx % PALETTE.len()]))
                             };
+                            let pending = move || pending_rect().filter(|rect| rect.contains(coord));
 
-                            let content = move || {
-                                if let Some(rect) = pending_rect() {
-                                    let cr = (rect.row_start + rect.row_end) / 2;
-                                    let cc = (rect.col_start + rect.col_end) / 2;
-                                    if coord == (cr, cc) {
-                                        let h = rect.row_end - rect.row_start + 1;
-                                        let w = rect.col_end - rect.col_start + 1;
-                                        return format!("{h}:{w}");
-                                    }
+                            let content = move || match pending() {
+                                Some(rect) if rect.center() == coord => {
+                                    format!("{}:{}", rect.height(), rect.width())
                                 }
-                                value.map(|v| v.to_string()).unwrap_or_default()
+                                _ => value.map(|v| v.to_string()).unwrap_or_default(),
                             };
 
                             view! {
-                                <div class="cell" style=style>
+                                <div
+                                    class="cell"
+                                    class:pending=move || pending().is_some()
+                                    class:pending-center=move || {
+                                        pending().is_some_and(|rect| rect.center() == coord)
+                                    }
+                                    style=style
+                                >
                                     {content}
                                 </div>
                             }
@@ -194,14 +176,5 @@ pub fn Board(
                     .collect_view()
             }}
         </div>
-    }
-}
-
-fn error_text(e: PlacementError, texts: crate::i18n::Texts) -> &'static str {
-    match e {
-        PlacementError::OutOfBounds => texts.err_out_of_bounds,
-        PlacementError::NoClue => texts.err_no_clue,
-        PlacementError::MultipleClues => texts.err_multiple_clues,
-        PlacementError::AreaMismatch { .. } => texts.err_wrong_size,
     }
 }

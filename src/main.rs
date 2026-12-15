@@ -6,26 +6,13 @@ mod ui;
 
 use leptos::prelude::*;
 
-use crate::game::{Clue, Coord, Puzzle, Rect};
-use crate::generator::{generate, AreaLimits};
-use crate::i18n::Lang;
+use crate::game::{Coord, Puzzle, Rect};
+use crate::generator::{AreaLimits, generate};
+use crate::i18n::{Lang, Message};
 use crate::ui::Board;
 
 const SIZE_OPTIONS: &[usize] = &[5, 10, 20, 30, 40];
 const DEFAULT_SIZE: usize = 5;
-
-fn fallback_puzzle() -> Puzzle {
-    Puzzle {
-        rows: 4,
-        cols: 4,
-        clues: vec![
-            Clue { at: (0, 0), value: 2 },
-            Clue { at: (0, 1), value: 2 },
-            Clue { at: (0, 3), value: 4 },
-            Clue { at: (3, 0), value: 8 },
-        ],
-    }
-}
 
 fn generator_params(size: usize) -> (AreaLimits, usize) {
     match size {
@@ -39,24 +26,23 @@ fn generator_params(size: usize) -> (AreaLimits, usize) {
 
 fn try_fresh_puzzle(size: usize) -> Option<Puzzle> {
     let (limits, attempts) = generator_params(size);
-    generate(size, size, limits, attempts)
+    generate(size, size, limits, attempts, &mut rand::rng())
 }
 
 fn fresh_puzzle(size: usize) -> Puzzle {
-    try_fresh_puzzle(size).unwrap_or_else(fallback_puzzle)
+    try_fresh_puzzle(size).unwrap_or_else(Puzzle::fallback)
 }
 
 #[component]
 fn App() -> impl IntoView {
     let lang = RwSignal::new(Lang::De);
-    provide_context(lang);
 
     let current_size = RwSignal::new(DEFAULT_SIZE);
     let puzzle = RwSignal::new(fresh_puzzle(DEFAULT_SIZE));
     let placed = RwSignal::<Vec<Rect>>::new(vec![]);
     let drag_start = RwSignal::<Option<Coord>>::new(None);
     let drag_end = RwSignal::<Option<Coord>>::new(None);
-    let message = RwSignal::<Option<String>>::new(None);
+    let message = RwSignal::<Option<Message>>::new(None);
 
     let solved = move || {
         let clue_count = puzzle.with(|p| p.clues.len());
@@ -77,10 +63,7 @@ fn App() -> impl IntoView {
                 puzzle.set(p);
                 reset_state();
             }
-            None => {
-                let l = lang.get_untracked();
-                message.set(Some(l.cannot_generate(size)));
-            }
+            None => message.set(Some(Message::CannotGenerate(size))),
         }
     };
 
@@ -134,20 +117,17 @@ fn App() -> impl IntoView {
                     </select>
                 </label>
                 <div class="lang-switch" role="group" aria-label="Language">
-                    <button
-                        type="button"
-                        class:active=move || lang.get() == Lang::De
-                        on:click=move |_| lang.set(Lang::De)
-                    >
-                        "DE"
-                    </button>
-                    <button
-                        type="button"
-                        class:active=move || lang.get() == Lang::En
-                        on:click=move |_| lang.set(Lang::En)
-                    >
-                        "EN"
-                    </button>
+                    {[Lang::De, Lang::En].into_iter().map(|l| {
+                        view! {
+                            <button
+                                type="button"
+                                class:active=move || lang.get() == l
+                                on:click=move |_| lang.set(l)
+                            >
+                                {l.code().to_uppercase()}
+                            </button>
+                        }
+                    }).collect_view()}
                 </div>
                 <div class="actions">
                     <button class="btn" on:click=new_puzzle>{move || t().new_puzzle}</button>
@@ -172,7 +152,9 @@ fn App() -> impl IntoView {
                     if solved() {
                         Some(view! { <span class="success">{t().solved}</span> }.into_any())
                     } else {
-                        message.get().map(|m| view! { <span class="error">{m}</span> }.into_any())
+                        message.get().map(|m| {
+                            view! { <span class="error">{lang.get().message(m)}</span> }.into_any()
+                        })
                     }
                 }}
             </div>
@@ -180,9 +162,7 @@ fn App() -> impl IntoView {
             <section class="rules">
                 <h2>{move || t().rules_heading}</h2>
                 <ol>
-                    <li>{move || t().rule_1}</li>
-                    <li>{move || t().rule_2}</li>
-                    <li>{move || t().rule_3}</li>
+                    {move || t().rules.map(|rule| view! { <li>{rule}</li> }).into_iter().collect_view()}
                 </ol>
             </section>
         </main>
