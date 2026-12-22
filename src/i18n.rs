@@ -24,7 +24,7 @@ impl Lang {
     pub fn texts(self) -> Texts {
         match self {
             Lang::De => Texts {
-                tagline_prefix: "Japanisches Logikrätsel",
+                tagline: "Japanisches Logikrätsel, gebaut mit Rust und WebAssembly.",
                 size_label: "Größe",
                 new_puzzle: "Neues Puzzle",
                 reset: "Reset",
@@ -37,7 +37,7 @@ impl Lang {
                 ],
             },
             Lang::En => Texts {
-                tagline_prefix: "Japanese logic puzzle",
+                tagline: "Japanese logic puzzle, built with Rust and WebAssembly.",
                 size_label: "Size",
                 new_puzzle: "New puzzle",
                 reset: "Reset",
@@ -77,7 +77,7 @@ impl Lang {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Texts {
-    pub tagline_prefix: &'static str,
+    pub tagline: &'static str,
     pub size_label: &'static str,
     pub new_puzzle: &'static str,
     pub reset: &'static str,

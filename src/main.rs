@@ -88,40 +88,18 @@ fn App() -> impl IntoView {
 
     view! {
         <main lang=move || lang.get().code()>
-            <header class="masthead">
-                <span class="kanji" aria-hidden="true">"四角"</span>
-                <h1>"Shikaku"</h1>
-                <p class="tagline">
-                    {move || t().tagline_prefix}
-                    <span class="dot" aria-hidden="true"></span>
-                    "Rust"
-                    <span class="dot" aria-hidden="true"></span>
-                    "WebAssembly"
-                </p>
-            </header>
-
-            <div class="toolbar">
-                <label class="size-picker">
-                    {move || t().size_label}
-                    <select on:change=on_size_change>
-                        {SIZE_OPTIONS.iter().map(|&s| {
-                            view! {
-                                <option
-                                    value=s.to_string()
-                                    selected=move || current_size.get() == s
-                                >
-                                    {format!("{s} \u{00d7} {s}")}
-                                </option>
-                            }
-                        }).collect_view()}
-                    </select>
-                </label>
+            <header class="topbar">
+                <div class="brand">
+                    <h1>"Shikaku"</h1>
+                    <p class="tagline">{move || t().tagline}</p>
+                </div>
                 <div class="lang-switch" role="group" aria-label="Language">
                     {[Lang::De, Lang::En].into_iter().map(|l| {
                         view! {
                             <button
                                 type="button"
                                 class:active=move || lang.get() == l
+                                aria-pressed=move || (lang.get() == l).to_string()
                                 on:click=move |_| lang.set(l)
                             >
                                 {l.code().to_uppercase()}
@@ -129,14 +107,34 @@ fn App() -> impl IntoView {
                         }
                     }).collect_view()}
                 </div>
-                <div class="actions">
-                    <button class="btn" on:click=new_puzzle>{move || t().new_puzzle}</button>
-                    <button class="btn" on:click=reset>{move || t().reset}</button>
-                </div>
-            </div>
+            </header>
 
-            <div class="board-stage">
-                <div class="board-frame">
+            <div class="play">
+                <div class="toolbar">
+                    <label class="size-picker">
+                        <span>{move || t().size_label}</span>
+                        <select on:change=on_size_change>
+                            {SIZE_OPTIONS.iter().map(|&s| {
+                                view! {
+                                    <option
+                                        value=s.to_string()
+                                        selected=move || current_size.get() == s
+                                    >
+                                        {format!("{s} \u{00d7} {s}")}
+                                    </option>
+                                }
+                            }).collect_view()}
+                        </select>
+                    </label>
+                    <div class="actions">
+                        <button type="button" class="btn btn-primary" on:click=new_puzzle>
+                            {move || t().new_puzzle}
+                        </button>
+                        <button type="button" class="btn" on:click=reset>{move || t().reset}</button>
+                    </div>
+                </div>
+
+                <div class="board-stage">
                     <Board
                         puzzle=puzzle
                         placed=placed
@@ -145,26 +143,26 @@ fn App() -> impl IntoView {
                         message=message
                     />
                 </div>
-            </div>
 
-            <div class="status">
-                {move || {
-                    if solved() {
-                        Some(view! { <span class="success">{t().solved}</span> }.into_any())
-                    } else {
-                        message.get().map(|m| {
-                            view! { <span class="error">{lang.get().message(m)}</span> }.into_any()
-                        })
-                    }
-                }}
-            </div>
+                <div class="status" role="status">
+                    {move || {
+                        if solved() {
+                            Some(view! { <p class="success">{t().solved}</p> }.into_any())
+                        } else {
+                            message.get().map(|m| {
+                                view! { <p class="error">{lang.get().message(m)}</p> }.into_any()
+                            })
+                        }
+                    }}
+                </div>
 
-            <section class="rules">
-                <h2>{move || t().rules_heading}</h2>
-                <ol>
-                    {move || t().rules.map(|rule| view! { <li>{rule}</li> }).into_iter().collect_view()}
-                </ol>
-            </section>
+                <section class="rules">
+                    <h2>{move || t().rules_heading}</h2>
+                    <ol>
+                        {move || t().rules.map(|rule| view! { <li>{rule}</li> }).into_iter().collect_view()}
+                    </ol>
+                </section>
+            </div>
         </main>
     }
 }

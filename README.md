@@ -22,12 +22,12 @@ cargo install --locked trunk
 ```
 src/
 ├── main.rs        App component, board sizes, generator settings per size
-├── ui.rs          Board component: drawing and removing rectangles
+├── ui.rs          Board component: drawing, showing and removing rectangles
 ├── game.rs        Puzzle, clue and rectangle types, placement rules
 ├── generator.rs   Random puzzles with a unique solution
 ├── solver.rs      Backtracking solver that counts solutions
 └── i18n.rs        German and English texts
-fonts/             Self-hosted Fraunces and JetBrains Mono with their licenses
+fonts/             Self-hosted Nunito with its license
 index.html         Page shell and all CSS
 nginx.conf         Static file server in the container
 ```

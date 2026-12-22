@@ -3,11 +3,7 @@ use leptos::prelude::*;
 use crate::game::{Coord, Puzzle, Rect};
 use crate::i18n::Message;
 
-const PALETTE: &[&str] = &[
-    "#d4a574", "#b8c9a8", "#dcc9b8", "#a8b8c4",
-    "#c8b8c4", "#d4b890", "#b8a888", "#9eb8b0",
-    "#caa498", "#b0a4b8", "#a8c0a4", "#dabb84",
-];
+const PIECE_TONES: usize = 5;
 
 #[component]
 pub fn Board(
@@ -88,14 +84,14 @@ pub fn Board(
     let board_style = move || {
         puzzle.with(|p| {
             let cell_size_px = match p.rows.max(p.cols) {
-                0..=5 => 56,
-                6..=10 => 40,
-                11..=20 => 28,
-                21..=30 => 20,
-                _ => 16,
+                0..=5 => 72,
+                6..=10 => 52,
+                11..=20 => 30,
+                21..=30 => 22,
+                _ => 17,
             };
             format!(
-                "--cell-size: min({cell}px, calc((100vw - 5rem) / {c})); \
+                "--cell-size: min({cell}px, calc((100cqi - 16px) / {c})); \
                  grid-template-columns: repeat({c}, var(--cell-size)); \
                  grid-template-rows: repeat({r}, var(--cell-size));",
                 cell = cell_size_px,
@@ -145,11 +141,8 @@ pub fn Board(
                             let coord = (r, c);
                             let value = clues.iter().find(|cl| cl.at == coord).map(|cl| cl.value);
 
-                            let style = move || {
-                                placed
-                                    .with(|ps| ps.iter().position(|rect| rect.contains(coord)))
-                                    .map(|idx| format!("background:{};", PALETTE[idx % PALETTE.len()]))
-                            };
+                            let is_placed =
+                                move || placed.with(|ps| ps.iter().any(|rect| rect.contains(coord)));
                             let pending = move || pending_rect().filter(|rect| rect.contains(coord));
 
                             let content = move || match pending() {
@@ -162,16 +155,34 @@ pub fn Board(
                             view! {
                                 <div
                                     class="cell"
+                                    style=format!("grid-area: {} / {};", r + 1, c + 1)
+                                    class:placed=is_placed
                                     class:pending=move || pending().is_some()
                                     class:pending-center=move || {
                                         pending().is_some_and(|rect| rect.center() == coord)
                                     }
-                                    style=style
                                 >
                                     {content}
                                 </div>
                             }
                         })
+                    })
+                    .collect_view()
+            }}
+            {move || {
+                placed
+                    .get()
+                    .into_iter()
+                    .enumerate()
+                    .map(|(idx, rect)| {
+                        let area = format!(
+                            "grid-area: {} / {} / {} / {};",
+                            rect.row_start + 1,
+                            rect.col_start + 1,
+                            rect.row_end + 2,
+                            rect.col_end + 2,
+                        );
+                        view! { <div class=format!("piece tone-{}", idx % PIECE_TONES) style=area></div> }
                     })
                     .collect_view()
             }}
