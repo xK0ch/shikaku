@@ -22,15 +22,22 @@ pub fn Board(
         let Some(rect) = pending_rect() else {
             return;
         };
-        let error = if placed.with(|ps| ps.iter().any(|p| p.overlaps(&rect))) {
-            Some(Message::Overlap)
-        } else {
-            puzzle.with(|p| p.validate_placement(&rect)).err().map(Message::Placement)
-        };
-        if error.is_none() {
-            placed.update(|ps| ps.push(rect));
-        }
-        message.set(error);
+        placed.update(|ps| {
+            let clicked_piece = if rect.area() == 1 {
+                ps.iter().position(|p| p.contains(rect.center()))
+            } else {
+                None
+            };
+            match clicked_piece {
+                Some(idx) => {
+                    ps.remove(idx);
+                }
+                None => {
+                    ps.retain(|p| !p.overlaps(&rect));
+                    ps.push(rect);
+                }
+            }
+        });
         drag_start.set(None);
         drag_end.set(None);
     };
@@ -60,19 +67,10 @@ pub fn Board(
         Some((index_within(y, inner_height, rows), index_within(x, inner_width, cols)))
     };
 
-    let start_drag_or_remove = move |coord: Coord| {
-        let hit = placed.with(|ps| ps.iter().position(|r| r.contains(coord)));
-        if let Some(idx) = hit {
-            placed.update(|ps| {
-                ps.remove(idx);
-            });
-            message.set(None);
-            return false;
-        }
+    let start_drag = move |coord: Coord| {
         drag_start.set(Some(coord));
         drag_end.set(Some(coord));
         message.set(None);
-        true
     };
 
     let extend_drag = move |coord: Coord| {
@@ -91,7 +89,7 @@ pub fn Board(
                 _ => 17,
             };
             format!(
-                "--cell-size: min({cell}px, calc((100cqi - 16px) / {c})); \
+                "--cell-size: min(calc({cell}px * var(--zoom)), calc((100cqi - 16px) / {c})); \
                  grid-template-columns: repeat({c}, var(--cell-size)); \
                  grid-template-rows: repeat({r}, var(--cell-size));",
                 cell = cell_size_px,
@@ -114,9 +112,8 @@ pub fn Board(
                     return;
                 };
                 ev.prevent_default();
-                if start_drag_or_remove(coord)
-                    && let Some(board) = board_ref.get_untracked()
-                {
+                start_drag(coord);
+                if let Some(board) = board_ref.get_untracked() {
                     let _ = board.set_pointer_capture(ev.pointer_id());
                 }
             }
@@ -182,7 +179,14 @@ pub fn Board(
                             rect.row_end + 2,
                             rect.col_end + 2,
                         );
-                        view! { <div class=format!("piece tone-{}", idx % PIECE_TONES) style=area></div> }
+                        let invalid = puzzle.with(|p| p.validate_placement(&rect).is_err());
+                        view! {
+                            <div
+                                class=format!("piece tone-{}", idx % PIECE_TONES)
+                                class:invalid=invalid
+                                style=area
+                            ></div>
+                        }
                     })
                     .collect_view()
             }}

@@ -13,6 +13,7 @@ use crate::ui::Board;
 
 const SIZE_OPTIONS: &[usize] = &[5, 10, 20, 30, 40];
 const DEFAULT_SIZE: usize = 5;
+const ZOOM_LEVELS: &[u32] = &[100, 125, 150];
 
 fn generator_params(size: usize) -> (AreaLimits, usize) {
     match size {
@@ -44,10 +45,16 @@ fn App() -> impl IntoView {
     let drag_end = RwSignal::<Option<Coord>>::new(None);
     let message = RwSignal::<Option<Message>>::new(None);
 
+    let zoom = RwSignal::new(ZOOM_LEVELS[0]);
+
     let solved = move || {
-        let clue_count = puzzle.with(|p| p.clues.len());
-        let placed_count = placed.with(|ps| ps.len());
-        clue_count > 0 && placed_count == clue_count
+        puzzle.with(|p| {
+            placed.with(|ps| {
+                !p.clues.is_empty()
+                    && ps.len() == p.clues.len()
+                    && ps.iter().all(|rect| p.validate_placement(rect).is_ok())
+            })
+        })
     };
 
     let reset_state = move || {
@@ -87,13 +94,16 @@ fn App() -> impl IntoView {
     let t = move || lang.get().texts();
 
     view! {
-        <main lang=move || lang.get().code()>
+        <main
+            lang=move || lang.get().code()
+            style=move || format!("--zoom: {}", f64::from(zoom.get()) / 100.0)
+        >
             <header class="topbar">
                 <div class="brand">
                     <h1>"Shikaku"</h1>
                     <p class="tagline">{move || t().tagline}</p>
                 </div>
-                <div class="lang-switch" role="group" aria-label="Language">
+                <div class="segmented" role="group" aria-label="Language">
                     {[Lang::De, Lang::En].into_iter().map(|l| {
                         view! {
                             <button
@@ -142,6 +152,20 @@ fn App() -> impl IntoView {
                         drag_end=drag_end
                         message=message
                     />
+                    <div class="segmented" role="group" aria-label="Zoom">
+                        {ZOOM_LEVELS.iter().map(|&level| {
+                            view! {
+                                <button
+                                    type="button"
+                                    class:active=move || zoom.get() == level
+                                    aria-pressed=move || (zoom.get() == level).to_string()
+                                    on:click=move |_| zoom.set(level)
+                                >
+                                    {format!("{level}%")}
+                                </button>
+                            }
+                        }).collect_view()}
+                    </div>
                 </div>
 
                 <div class="status" role="status">

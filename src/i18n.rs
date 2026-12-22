@@ -1,5 +1,3 @@
-use crate::game::PlacementError;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     De,
@@ -8,8 +6,6 @@ pub enum Lang {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Message {
-    Overlap,
-    Placement(PlacementError),
     CannotGenerate(usize),
 }
 
@@ -53,18 +49,7 @@ impl Lang {
     }
 
     pub fn message(self, message: Message) -> String {
-        use PlacementError::*;
         match (self, message) {
-            (Lang::De, Message::Overlap) => "Überlappt mit einem bereits platzierten Rechteck.".into(),
-            (Lang::En, Message::Overlap) => "Overlaps an existing rectangle.".into(),
-            (Lang::De, Message::Placement(OutOfBounds)) => "Rechteck verlässt das Spielfeld.".into(),
-            (Lang::En, Message::Placement(OutOfBounds)) => "Rectangle leaves the board.".into(),
-            (Lang::De, Message::Placement(NoClue)) => "Rechteck enthält keine Zahl.".into(),
-            (Lang::En, Message::Placement(NoClue)) => "Rectangle contains no number.".into(),
-            (Lang::De, Message::Placement(MultipleClues)) => "Rechteck enthält mehr als eine Zahl.".into(),
-            (Lang::En, Message::Placement(MultipleClues)) => "Rectangle contains more than one number.".into(),
-            (Lang::De, Message::Placement(AreaMismatch { .. })) => "Falsche Größe.".into(),
-            (Lang::En, Message::Placement(AreaMismatch { .. })) => "Wrong size.".into(),
             (Lang::De, Message::CannotGenerate(size)) => format!(
                 "Konnte kein {size}\u{00d7}{size}-Puzzle generieren. Bitte erneut versuchen oder eine andere Größe wählen."
             ),
