@@ -4,11 +4,6 @@ pub enum Lang {
     En,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Message {
-    CannotGenerate(usize),
-}
-
 impl Lang {
     pub fn code(self) -> &'static str {
         match self {
@@ -24,7 +19,6 @@ impl Lang {
                 size_label: "Größe",
                 new_puzzle: "Neues Puzzle",
                 reset: "Reset",
-                solved: "Gelöst",
                 solved_heading: "Rätsel gelöst",
                 solved_body: "Alle Rechtecke sitzen richtig.",
                 close: "Schließen",
@@ -40,7 +34,6 @@ impl Lang {
                 size_label: "Size",
                 new_puzzle: "New puzzle",
                 reset: "Reset",
-                solved: "Solved",
                 solved_heading: "Puzzle solved",
                 solved_body: "Every rectangle is in place.",
                 close: "Close",
@@ -54,16 +47,6 @@ impl Lang {
         }
     }
 
-    pub fn message(self, message: Message) -> String {
-        match (self, message) {
-            (Lang::De, Message::CannotGenerate(size)) => format!(
-                "Konnte kein {size}\u{00d7}{size}-Puzzle generieren. Bitte erneut versuchen oder eine andere Größe wählen."
-            ),
-            (Lang::En, Message::CannotGenerate(size)) => format!(
-                "Could not generate a {size}\u{00d7}{size} puzzle. Please try again or pick a different size."
-            ),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -72,7 +55,6 @@ pub struct Texts {
     pub size_label: &'static str,
     pub new_puzzle: &'static str,
     pub reset: &'static str,
-    pub solved: &'static str,
     pub solved_heading: &'static str,
     pub solved_body: &'static str,
     pub close: &'static str,

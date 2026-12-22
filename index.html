@@ -342,30 +342,6 @@
         .tone-3 { --tone: var(--color-piece-3); }
         .tone-4 { --tone: var(--color-piece-4); }
 
-        .status {
-            min-height: 3.5rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-        }
-
-        .success {
-            padding: var(--space-xs) var(--space-lg);
-            border-radius: var(--radius-stock);
-            background: var(--color-mint);
-            font-size: var(--text-xl);
-            font-weight: 800;
-            animation: settle var(--dur-short) var(--ease-snap) both;
-        }
-
-        .error {
-            max-width: 36ch;
-            color: var(--color-error);
-            font-weight: 700;
-            text-wrap: pretty;
-        }
-
         .solved-dialog {
             width: min(24rem, calc(100% - 2 * var(--gutter)));
             margin: auto;
@@ -437,10 +413,9 @@
 
             .play {
                 grid-template-columns: 20rem minmax(0, 1fr);
-                grid-template-rows: auto auto 1fr;
+                grid-template-rows: auto 1fr;
                 grid-template-areas:
                     "toolbar board"
-                    "status board"
                     "rules board";
                 column-gap: var(--space-xl);
                 row-gap: var(--space-lg);
@@ -458,12 +433,6 @@
                 grid-area: board;
                 min-height: min(44rem, calc(100svh - 11rem));
                 padding: var(--space-lg);
-            }
-
-            .status {
-                grid-area: status;
-                justify-content: start;
-                text-align: start;
             }
 
             .rules {

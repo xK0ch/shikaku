@@ -8,7 +8,7 @@ use leptos::prelude::*;
 
 use crate::game::{Coord, Puzzle};
 use crate::generator::{AreaLimits, generate};
-use crate::i18n::{Lang, Message};
+use crate::i18n::Lang;
 use crate::ui::Board;
 
 const SIZE_OPTIONS: &[usize] = &[5, 10, 20, 30, 40];
@@ -25,13 +25,13 @@ fn generator_params(size: usize) -> (AreaLimits, usize) {
     }
 }
 
-fn try_fresh_puzzle(size: usize) -> Option<Puzzle> {
-    let (limits, attempts) = generator_params(size);
-    generate(size, size, limits, attempts, &mut rand::rng())
-}
-
 fn fresh_puzzle(size: usize) -> Puzzle {
-    try_fresh_puzzle(size).unwrap_or_else(Puzzle::fallback)
+    let (limits, attempts) = generator_params(size);
+    loop {
+        if let Some(puzzle) = generate(size, size, limits, attempts, &mut rand::rng()) {
+            return puzzle;
+        }
+    }
 }
 
 #[component]
@@ -43,7 +43,6 @@ fn App() -> impl IntoView {
     let placed = RwSignal::new(puzzle.with_untracked(Puzzle::single_cell_pieces));
     let drag_start = RwSignal::<Option<Coord>>::new(None);
     let drag_end = RwSignal::<Option<Coord>>::new(None);
-    let message = RwSignal::<Option<Message>>::new(None);
 
     let zoom = RwSignal::new(ZOOM_LEVELS[0]);
 
@@ -74,17 +73,11 @@ fn App() -> impl IntoView {
         placed.set(puzzle.with_untracked(Puzzle::single_cell_pieces));
         drag_start.set(None);
         drag_end.set(None);
-        message.set(None);
     };
 
     let load_puzzle = move |size: usize| {
-        match try_fresh_puzzle(size) {
-            Some(p) => {
-                puzzle.set(p);
-                reset_state();
-            }
-            None => message.set(Some(Message::CannotGenerate(size))),
-        }
+        puzzle.set(fresh_puzzle(size));
+        reset_state();
     };
 
     let new_puzzle = move |_| {
@@ -163,7 +156,6 @@ fn App() -> impl IntoView {
                         placed=placed
                         drag_start=drag_start
                         drag_end=drag_end
-                        message=message
                     />
                     <div class="segmented zoom-picker" role="group" aria-label="Zoom">
                         {ZOOM_LEVELS.iter().map(|&level| {
@@ -179,18 +171,6 @@ fn App() -> impl IntoView {
                             }
                         }).collect_view()}
                     </div>
-                </div>
-
-                <div class="status" role="status">
-                    {move || {
-                        if solved() {
-                            Some(view! { <p class="success">{t().solved}</p> }.into_any())
-                        } else {
-                            message.get().map(|m| {
-                                view! { <p class="error">{lang.get().message(m)}</p> }.into_any()
-                            })
-                        }
-                    }}
                 </div>
 
                 <section class="rules">

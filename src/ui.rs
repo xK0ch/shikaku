@@ -1,7 +1,6 @@
 use leptos::prelude::*;
 
 use crate::game::{Coord, Puzzle, Rect};
-use crate::i18n::Message;
 
 const PIECE_TONES: usize = 5;
 
@@ -11,7 +10,6 @@ pub fn Board(
     placed: RwSignal<Vec<Rect>>,
     drag_start: RwSignal<Option<Coord>>,
     drag_end: RwSignal<Option<Coord>>,
-    message: RwSignal<Option<Message>>,
 ) -> impl IntoView {
     let pending_rect = move || match (drag_start.get(), drag_end.get()) {
         (Some(s), Some(e)) => Some(Rect::new(s.0, s.1, e.0, e.1)),
@@ -70,7 +68,6 @@ pub fn Board(
     let start_drag = move |coord: Coord| {
         drag_start.set(Some(coord));
         drag_end.set(Some(coord));
-        message.set(None);
     };
 
     let extend_drag = move |coord: Coord| {

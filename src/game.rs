@@ -70,6 +70,7 @@ pub enum PlacementError {
 }
 
 impl Puzzle {
+    #[cfg(test)]
     pub fn fallback() -> Self {
         Puzzle {
             rows: 4,
