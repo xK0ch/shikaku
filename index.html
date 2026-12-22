@@ -175,6 +175,12 @@
             color: var(--color-paper);
         }
 
+        .zoom-picker { display: none; }
+
+        @media (min-width: 40rem) {
+            .zoom-picker { display: inline-flex; }
+        }
+
         .play {
             display: grid;
             grid-template-columns: minmax(0, 1fr);
@@ -358,6 +364,40 @@
             color: var(--color-error);
             font-weight: 700;
             text-wrap: pretty;
+        }
+
+        .solved-dialog {
+            width: min(24rem, calc(100% - 2 * var(--gutter)));
+            margin: auto;
+            padding: var(--space-lg);
+            border: 0;
+            border-radius: var(--radius-board);
+            background: var(--color-card);
+            color: var(--color-ink);
+            box-shadow: var(--shadow-board);
+        }
+
+        .solved-dialog[open] {
+            animation: settle var(--dur-short) var(--ease-snap) both;
+        }
+
+        .solved-dialog::backdrop {
+            background: color-mix(in oklab, var(--color-ink) 40%, transparent);
+        }
+
+        .solved-dialog h2 {
+            font-size: var(--text-xl);
+            font-weight: 800;
+            letter-spacing: -0.01em;
+        }
+
+        .solved-dialog p {
+            margin-top: var(--space-xs);
+            color: var(--color-ink-2);
+        }
+
+        .solved-dialog .actions {
+            margin-top: var(--space-lg);
         }
 
         .rules {

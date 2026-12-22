@@ -6,7 +6,7 @@ mod ui;
 
 use leptos::prelude::*;
 
-use crate::game::{Coord, Puzzle, Rect};
+use crate::game::{Coord, Puzzle};
 use crate::generator::{AreaLimits, generate};
 use crate::i18n::{Lang, Message};
 use crate::ui::Board;
@@ -40,7 +40,7 @@ fn App() -> impl IntoView {
 
     let current_size = RwSignal::new(DEFAULT_SIZE);
     let puzzle = RwSignal::new(fresh_puzzle(DEFAULT_SIZE));
-    let placed = RwSignal::<Vec<Rect>>::new(vec![]);
+    let placed = RwSignal::new(puzzle.with_untracked(Puzzle::single_cell_pieces));
     let drag_start = RwSignal::<Option<Coord>>::new(None);
     let drag_end = RwSignal::<Option<Coord>>::new(None);
     let message = RwSignal::<Option<Message>>::new(None);
@@ -57,8 +57,21 @@ fn App() -> impl IntoView {
         })
     };
 
+    let solved_dialog = NodeRef::<leptos::html::Dialog>::new();
+    Effect::new(move |was_solved: Option<bool>| {
+        let is_solved = solved();
+        if let Some(dialog) = solved_dialog.get() {
+            if is_solved && was_solved == Some(false) {
+                let _ = dialog.show_modal();
+            } else if !is_solved {
+                dialog.close();
+            }
+        }
+        is_solved
+    });
+
     let reset_state = move || {
-        placed.set(vec![]);
+        placed.set(puzzle.with_untracked(Puzzle::single_cell_pieces));
         drag_start.set(None);
         drag_end.set(None);
         message.set(None);
@@ -152,7 +165,7 @@ fn App() -> impl IntoView {
                         drag_end=drag_end
                         message=message
                     />
-                    <div class="segmented" role="group" aria-label="Zoom">
+                    <div class="segmented zoom-picker" role="group" aria-label="Zoom">
                         {ZOOM_LEVELS.iter().map(|&level| {
                             view! {
                                 <button
@@ -187,6 +200,15 @@ fn App() -> impl IntoView {
                     </ol>
                 </section>
             </div>
+
+            <dialog class="solved-dialog" node_ref=solved_dialog aria-labelledby="solved-heading">
+                <h2 id="solved-heading">{move || t().solved_heading}</h2>
+                <p>{move || t().solved_body}</p>
+                <form method="dialog" class="actions">
+                    <button class="btn btn-primary" on:click=new_puzzle>{move || t().new_puzzle}</button>
+                    <button class="btn">{move || t().close}</button>
+                </form>
+            </dialog>
         </main>
     }
 }

@@ -83,6 +83,14 @@ impl Puzzle {
         }
     }
 
+    pub fn single_cell_pieces(&self) -> Vec<Rect> {
+        self.clues
+            .iter()
+            .filter(|clue| clue.value == 1)
+            .map(|clue| Rect::new(clue.at.0, clue.at.1, clue.at.0, clue.at.1))
+            .collect()
+    }
+
     pub fn fits(&self, rect: &Rect) -> bool {
         rect.row_end < self.rows && rect.col_end < self.cols
     }
@@ -154,6 +162,16 @@ mod tests {
         assert!(a.overlaps(&Rect::new(2, 2, 4, 4)));
         assert!(!a.overlaps(&Rect::new(3, 3, 4, 4)));
         assert!(!a.overlaps(&Rect::new(0, 3, 2, 5)));
+    }
+
+    #[test]
+    fn single_cell_pieces_cover_only_clues_of_one() {
+        let p = Puzzle {
+            rows: 2,
+            cols: 2,
+            clues: vec![Clue { at: (0, 1), value: 1 }, Clue { at: (1, 0), value: 3 }],
+        };
+        assert_eq!(p.single_cell_pieces(), vec![Rect::new(0, 1, 0, 1)]);
     }
 
     #[test]

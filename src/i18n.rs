@@ -25,6 +25,9 @@ impl Lang {
                 new_puzzle: "Neues Puzzle",
                 reset: "Reset",
                 solved: "Gelöst",
+                solved_heading: "Rätsel gelöst",
+                solved_body: "Alle Rechtecke sitzen richtig.",
+                close: "Schließen",
                 rules_heading: "Regeln",
                 rules: [
                     "Jedes Rechteck enthält genau eine Zahl.",
@@ -38,6 +41,9 @@ impl Lang {
                 new_puzzle: "New puzzle",
                 reset: "Reset",
                 solved: "Solved",
+                solved_heading: "Puzzle solved",
+                solved_body: "Every rectangle is in place.",
+                close: "Close",
                 rules_heading: "Rules",
                 rules: [
                     "Each rectangle contains exactly one number.",
@@ -67,6 +73,9 @@ pub struct Texts {
     pub new_puzzle: &'static str,
     pub reset: &'static str,
     pub solved: &'static str,
+    pub solved_heading: &'static str,
+    pub solved_body: &'static str,
+    pub close: &'static str,
     pub rules_heading: &'static str,
     pub rules: [&'static str; 3],
 }
